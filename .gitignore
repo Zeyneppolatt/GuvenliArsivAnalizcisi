@@ -21,3 +21,6 @@ obj/
 *.suo
 publish/
 engine/
+installer_output/
+GuvenliArsivGUI/publish/
+GuvenliArsivGUI/engine/

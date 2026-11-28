@@ -4,3 +4,6 @@ obj/
 *.user
 *.suo
 publish/
+installer_output/
+GuvenliArsivGUI/publish/
+GuvenliArsivGUI/engine/
