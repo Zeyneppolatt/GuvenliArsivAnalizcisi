@@ -12,3 +12,15 @@ obj/
 .vs/
 *.user
 publish/
+
+# .NET / WPF
+bin/
+obj/
+.vs/
+*.user
+*.suo
+publish/
+engine/
+installer_output/
+GuvenliArsivGUI/publish/
+GuvenliArsivGUI/engine/
