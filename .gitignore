@@ -24,3 +24,5 @@ engine/
 installer_output/
 GuvenliArsivGUI/publish/
 GuvenliArsivGUI/engine/
+__pycache__/
+*.pyc
