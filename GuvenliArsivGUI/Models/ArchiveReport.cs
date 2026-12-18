@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
+using GuvenliArsivGUI.Services;
 
 namespace GuvenliArsivGUI.Models
 {
@@ -8,6 +9,10 @@ namespace GuvenliArsivGUI.Models
     {
         [JsonPropertyName("file_name")]
         public string FileName { get; set; } = string.Empty;
+
+        /// <summary>Motor üretmez; GUI analiz ettiği dosyanın tam yolunu buraya yazar (rapor kimliği).</summary>
+        [JsonPropertyName("full_path")]
+        public string? FullPath { get; set; }
 
         [JsonPropertyName("status")]
         public string Status { get; set; } = string.Empty;
@@ -78,14 +83,32 @@ namespace GuvenliArsivGUI.Models
         [JsonPropertyName("threat_intel")]
         public ThreatIntelInfo? ThreatIntel { get; set; }
 
+        // ---- Yalnızca GUI tarafı (JSON'a yazılmaz) ----
+
         [JsonIgnore]
-        public string RiskLevelTr => RiskLevel switch
-        {
-            "HIGH" => "YÜKSEK",
-            "MEDIUM" => "ORTA",
-            "LOW" => "DÜŞÜK",
-            _ => "BİLİNMİYOR"
-        };
+        public bool IsAnalyzed => string.Equals(Status, "OK", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Saldırgan kontrollü dosya adı: kontrol/bidi karakterleri görünür hale getirilir.</summary>
+        [JsonIgnore]
+        public string DisplayName => TextSanitizer.Sanitize(FileName);
+
+        [JsonIgnore]
+        public string DisplayPath => TextSanitizer.Sanitize(FullPath);
+
+        /// <summary>Analiz edilemeyen arşivde "0/100" (güvenli görünümü) yerine "—" gösterilir.</summary>
+        [JsonIgnore]
+        public string RiskScoreDisplay => IsAnalyzed ? RiskScore.ToString() : "—";
+
+        [JsonIgnore]
+        public string RiskLevelTr => (!IsAnalyzed && RiskLevel == "UNKNOWN")
+            ? "OKUNAMADI"
+            : RiskLevel switch
+            {
+                "HIGH" => "YÜKSEK",
+                "MEDIUM" => "ORTA",
+                "LOW" => "DÜŞÜK",
+                _ => "BİLİNMİYOR"
+            };
 
         [JsonIgnore]
         public string CompressionRatioDisplay =>
@@ -120,6 +143,9 @@ namespace GuvenliArsivGUI.Models
         [JsonPropertyName("yara_scan")]
         public YaraScanResult? YaraScan { get; set; }
 
+        [JsonPropertyName("inner_vt_results")]
+        public List<InnerVtResult> InnerVtResults { get; set; } = new();
+
         [JsonPropertyName("vt_malicious_count")]
         public int VtMaliciousCount { get; set; }
 
@@ -127,6 +153,22 @@ namespace GuvenliArsivGUI.Models
         public int YaraMatchCount { get; set; }
     }
 
+    public class InnerVtResult
+    {
+        [JsonPropertyName("file_name")]
+        public string FileName { get; set; } = string.Empty;
+
+        [JsonPropertyName("sha256")]
+        public string Sha256 { get; set; } = string.Empty;
+
+        [JsonPropertyName("vt_result")]
+        public VirusTotalResult? VtResult { get; set; }
+    }
+
+    /// <summary>
+    /// Python motorunun gerçek sözleşmesi: status = FOUND | NOT_FOUND | SKIPPED | ERROR
+    /// (hata/uyarı metni "message" veya "reason" alanında gelir).
+    /// </summary>
     public class VirusTotalResult
     {
         [JsonPropertyName("status")]
@@ -134,6 +176,9 @@ namespace GuvenliArsivGUI.Models
 
         [JsonPropertyName("reason")]
         public string? Reason { get; set; }
+
+        [JsonPropertyName("message")]
+        public string? Message { get; set; }
 
         [JsonPropertyName("malicious")]
         public int Malicious { get; set; }
@@ -149,6 +194,22 @@ namespace GuvenliArsivGUI.Models
 
         [JsonPropertyName("permalink")]
         public string? Permalink { get; set; }
+
+        [JsonIgnore]
+        public bool HasVerdict => Status is "FOUND" or "OK";
+
+        [JsonIgnore]
+        public string Summary => Status switch
+        {
+            "FOUND" or "OK" =>
+                $"Zararlı={Malicious}, Şüpheli={Suspicious}, Temiz={Harmless}, Tespit yok={Undetected}",
+            "NOT_FOUND" =>
+                "VT'de kayıt yok (daha önce görülmemiş; bu 'temiz' anlamına gelmez)",
+            "SKIPPED" =>
+                "Sorgulanmadı: " + TextSanitizer.Sanitize(Reason ?? Message ?? "-"),
+            _ =>
+                "Hata: " + TextSanitizer.Sanitize(Message ?? Reason ?? Status)
+        };
     }
 
     public class YaraScanResult
@@ -156,8 +217,15 @@ namespace GuvenliArsivGUI.Models
         [JsonPropertyName("status")]
         public string Status { get; set; } = string.Empty;
 
+        [JsonPropertyName("error")]
+        public string? Error { get; set; }
+
         [JsonPropertyName("matches")]
         public List<YaraMatchInfo> Matches { get; set; } = new();
+
+        /// <summary>Güvenli Mod / atlama nedeniyle YARA'dan hiç geçmeyen dosyalar.</summary>
+        [JsonPropertyName("skipped_safe_mode")]
+        public List<string> SkippedSafeMode { get; set; } = new();
     }
 
     public class YaraMatchInfo

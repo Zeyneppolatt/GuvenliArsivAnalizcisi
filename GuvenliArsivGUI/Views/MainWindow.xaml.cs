@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using System.ComponentModel;
+using System.Windows;
 using GuvenliArsivGUI.ViewModels;
 
 namespace GuvenliArsivGUI.Views
@@ -12,6 +13,22 @@ namespace GuvenliArsivGUI.Views
             InitializeComponent();
             _viewModel = new MainViewModel();
             DataContext = _viewModel;
+        }
+
+        private void Window_Loaded(object sender, RoutedEventArgs e)
+        {
+            // PasswordBox.Password bağlanamaz; başlangıç değeri elle aktarılır.
+            VtKeyBox.Password = _viewModel.VtApiKey;
+        }
+
+        private void VtKeyBox_PasswordChanged(object sender, RoutedEventArgs e)
+        {
+            _viewModel.VtApiKey = VtKeyBox.Password;
+        }
+
+        private void Window_Closing(object? sender, CancelEventArgs e)
+        {
+            _viewModel.Shutdown();
         }
 
         private void Window_DragOver(object sender, DragEventArgs e)
