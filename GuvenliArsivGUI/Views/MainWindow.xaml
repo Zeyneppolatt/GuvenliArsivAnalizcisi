@@ -5,7 +5,8 @@
         Title="Güvenli Arşiv Analizcisi" Height="760" Width="1220" MinWidth="960" MinHeight="620" Icon="pack://application:,,,/app.ico"
         WindowStartupLocation="CenterScreen"
         Background="#0F172A" Foreground="#F8FAFC"
-        AllowDrop="True" Drop="Window_Drop" DragOver="Window_DragOver">
+        AllowDrop="True" Drop="Window_Drop" DragOver="Window_DragOver"
+        Loaded="Window_Loaded" Closing="Window_Closing">
 
     <Window.Resources>
         <conv:BoolToVisibilityConverter x:Key="BoolToVis"/>
@@ -64,7 +65,8 @@
                     <Button Content="📄 Arşiv Seç" Command="{Binding SelectFilesCommand}"
                             Style="{StaticResource ActionButtonStyle}" Background="#2563EB" Margin="0,0,8,0"/>
                     <Button Content="📁 Klasör Tara" Command="{Binding SelectFolderCommand}"
-                            Style="{StaticResource ActionButtonStyle}" Background="#334155" Margin="0,0,8,0"/>
+                            Style="{StaticResource ActionButtonStyle}" Background="#334155" Margin="0,0,8,0"
+                            ToolTip="Seçilen klasördeki ve tüm alt klasörlerdeki .zip / .7z dosyalarını tarar"/>
                     <Button Content="⏹ İptal Et" Command="{Binding CancelAnalysisCommand}"
                             Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"
                             Style="{StaticResource ActionButtonStyle}" Background="#DC2626"/>
@@ -89,24 +91,29 @@
 
                 <Button Grid.Column="0" Content="⚙ Motor Seç" Command="{Binding SelectEngineCommand}"
                         Style="{StaticResource ActionButtonStyle}" Background="#475569" Padding="10,6" FontSize="12"
-                        ToolTip="main.py veya paketlenmiş zipanalyzer.exe dosyasını seçin"/>
+                        ToolTip="main.py veya paketlenmiş zipanalyzer.exe dosyasını seçin (seçilen dosya çalıştırılır, onay istenir)"/>
 
                 <TextBlock Grid.Column="2" Text="{Binding ActiveEngineText}" Foreground="#38BDF8" FontSize="12"
                            FontWeight="SemiBold" VerticalAlignment="Center"/>
 
-                <CheckBox Grid.Column="4" IsChecked="{Binding SafeMode}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBoolToVis}}"
+                <!-- DÜZELTME: IsEnabled artık Visibility dönüştürücüsüne değil gerçek bool'a bağlı -->
+                <CheckBox Grid.Column="4" IsChecked="{Binding SafeMode}" IsEnabled="{Binding IsNotBusy}"
                           Content="Güvenli Mod" Foreground="#E2E8F0" VerticalAlignment="Center"
                           ToolTip="Aktifken büyük veya şüpheli içerikler derin YARA/hash taramasına alınmaz."/>
 
                 <TextBlock Grid.Column="6" Text="VT API Key:" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <TextBox Grid.Column="7" Text="{Binding VtApiKey, UpdateSourceTrigger=PropertyChanged}"
-                         IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBoolToVis}}"
-                         Background="#0F172A" Foreground="#F8FAFC" CaretBrush="#38BDF8"
-                         BorderBrush="#334155" BorderThickness="1" Padding="8,5" VerticalContentAlignment="Center"
-                         ToolTip="İsteğe bağlı: Hash sorgulaması için ortam değişkeni (VT_API_KEY) olarak iletilir."/>
 
-                <TextBlock Grid.Column="8" Text="Not: VT sorgusunda yalnızca SHA-256 özeti iletilir."
-                           Foreground="#64748B" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                <!-- DÜZELTME: Anahtar ekranda gizli (PasswordBox); diske Windows DPAPI ile şifreli yazılır -->
+                <PasswordBox x:Name="VtKeyBox" Grid.Column="7"
+                             IsEnabled="{Binding IsNotBusy}"
+                             PasswordChanged="VtKeyBox_PasswordChanged"
+                             Background="#0F172A" Foreground="#F8FAFC" CaretBrush="#38BDF8"
+                             BorderBrush="#334155" BorderThickness="1" Padding="8,5" VerticalContentAlignment="Center"
+                             ToolTip="İsteğe bağlı: Hash sorgulaması için ortam değişkeni (VT_API_KEY) olarak iletilir."/>
+
+                <TextBlock Grid.Column="8" Text="VT'ye yalnızca SHA-256 gider; anahtar DPAPI ile şifreli saklanır."
+                           Foreground="#64748B" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Right"
+                           TextTrimming="CharacterEllipsis"/>
             </Grid>
         </Border>
 
@@ -204,8 +211,16 @@
                             </Style>
                         </DataGrid.CellStyle>
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Arşiv Adı" Binding="{Binding FileName}" Width="*" SortMemberPath="FileName"/>
-                            <DataGridTemplateColumn Header="Risk" Width="96" SortMemberPath="RiskLevel">
+                            <!-- DÜZELTME: Ad güvenli (DisplayName) gösterilir, tam yol ipucu olarak sunulur -->
+                            <DataGridTextColumn Header="Arşiv Adı" Binding="{Binding DisplayName}" Width="*" SortMemberPath="FileName">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="ToolTip" Value="{Binding DisplayPath}"/>
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTemplateColumn Header="Risk" Width="108" SortMemberPath="RiskLevel">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <Border CornerRadius="4" Padding="6,2" HorizontalAlignment="Center">
@@ -213,6 +228,10 @@
                                                 <Style TargetType="Border">
                                                     <Setter Property="Background" Value="#475569"/>
                                                     <Style.Triggers>
+                                                        <!-- Analiz edilemeyenler gri "temiz" gibi görünmesin: ayrı renk -->
+                                                        <DataTrigger Binding="{Binding IsAnalyzed}" Value="False">
+                                                            <Setter Property="Background" Value="#7C3AED"/>
+                                                        </DataTrigger>
                                                         <DataTrigger Binding="{Binding RiskLevel}" Value="HIGH">
                                                             <Setter Property="Background" Value="#DC2626"/>
                                                         </DataTrigger>
@@ -230,7 +249,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Skor" Binding="{Binding RiskScore}" Width="50" SortMemberPath="RiskScore"/>
+                            <DataGridTextColumn Header="Skor" Binding="{Binding RiskScoreDisplay}" Width="50" SortMemberPath="RiskScore"/>
                             <DataGridTextColumn Header="Dosya" Binding="{Binding TotalFiles}" Width="55" SortMemberPath="TotalFiles"/>
                             <DataGridTextColumn Header="Oran" Binding="{Binding CompressionRatioDisplay}" Width="68" SortMemberPath="CompressionRatio"/>
                             <DataGridTextColumn Header="Süre" Binding="{Binding AnalysisTimeMs, StringFormat={}{0:F1} ms}" Width="72" SortMemberPath="AnalysisTimeMs"/>
@@ -250,9 +269,10 @@
 
                         <StackPanel Visibility="{Binding HasSelectedReport, Converter={StaticResource BoolToVis}}">
                             <TextBlock Text="{Binding DetailHeader}" FontSize="17" FontWeight="Bold" Foreground="#38BDF8" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding DetailPath}" FontSize="11" Foreground="#64748B" Margin="0,2,0,0" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding DetailStats}" FontSize="12" Foreground="#94A3B8" Margin="0,4,0,12" TextWrapping="Wrap"/>
 
-                            <!-- Sunum İçin 4'lü Özet Metrik Kartları -->
+                            <!-- 4'lü Özet Metrik Kartları -->
                             <UniformGrid Columns="4" Margin="0,0,0,16">
                                 <Border Background="#0F172A" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,6,0">
                                     <StackPanel>
@@ -283,6 +303,20 @@
                                 </Border>
                             </UniformGrid>
 
+                            <!-- YENİ: Taranmayan / doğrulanamayan alanlar (yanıltıcı "temiz" görünümüne karşı) -->
+                            <StackPanel Visibility="{Binding HasCoverageNotes, Converter={StaticResource BoolToVis}}" Margin="0,0,0,14">
+                                <TextBlock Text="Kapsam Uyarıları (Taranmayan / Doğrulanamayan)" FontWeight="SemiBold" Foreground="#FBBF24" Margin="0,0,0,6"/>
+                                <ItemsControl ItemsSource="{Binding SelectedCoverageNotes}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="#2A2412" CornerRadius="5" Padding="8" Margin="0,0,0,5">
+                                                <TextBlock Text="{Binding}" Foreground="#FDE68A" TextWrapping="Wrap"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
                             <TextBlock Text="Tespit Edilen Uyarılar" FontWeight="SemiBold" Foreground="#F87171" Margin="0,0,0,6"/>
                             <ItemsControl ItemsSource="{Binding SelectedWarnings}" Margin="0,0,0,14">
                                 <ItemsControl.ItemTemplate>
@@ -305,7 +339,7 @@
         </Grid>
 
         <!-- 5. Alt Bilgi -->
-        <TextBlock Grid.Row="4" Text="Not: Analiz işlemleri arşivi diske çıkarmadan bellek üzerinden güvenli şekilde yürütülür."
+        <TextBlock Grid.Row="4" Text="Not: Analiz, arşivi diske çıkarmadan ayrı bir süreçte; bellek ve süre sınırlarıyla yürütülür."
                    FontSize="11" Foreground="#64748B" Margin="0,10,0,0" HorizontalAlignment="Right"/>
     </Grid>
 </Window>

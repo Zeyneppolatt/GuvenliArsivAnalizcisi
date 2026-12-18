@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using GuvenliArsivGUI.Models;
 
@@ -14,7 +15,8 @@ namespace GuvenliArsivGUI.Services
         private static readonly JsonSerializerOptions ExportJsonOptions = new()
         {
             WriteIndented = true,
-            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals
         };
 
         public async Task ExportToJsonAsync(string filePath, IEnumerable<ArchiveReport> reports)
@@ -26,27 +28,50 @@ namespace GuvenliArsivGUI.Services
         public async Task ExportToCsvAsync(string filePath, IEnumerable<ArchiveReport> reports)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("Dosya Adı;Durum;Risk Seviyesi;Risk Skoru;Toplam Dosya;Sıkıştırılmış (Bayt);Açılmış (Bayt);Sıkıştırma Oranı;Süre (ms);Uyarı Sayısı;Arşiv SHA-256");
+            sb.AppendLine("Dosya Adı;Tam Yol;Durum;Risk Seviyesi;Risk Skoru;Toplam Dosya;Sıkıştırılmış (Bayt);Açılmış (Bayt);Sıkıştırma Oranı;Süre (ms);Uyarı Sayısı;Arşiv SHA-256;Hata");
 
             foreach (var r in reports)
             {
+                string score = r.IsAnalyzed ? r.RiskScore.ToString() : "";
                 string sha256 = r.ThreatIntel?.ArchiveSha256 ?? "";
-                string safeName = EscapeCsv(r.FileName);
-                sb.AppendLine($"{safeName};{r.Status};{r.RiskLevelTr};{r.RiskScore};{r.TotalFiles};{r.CompressedSize};{r.UncompressedSize};{r.CompressionRatioDisplay};{r.AnalysisTimeMs:F1};{r.Warnings.Count};{sha256}");
+
+                sb.AppendLine(string.Join(";",
+                    Csv(r.FileName),
+                    Csv(r.FullPath),
+                    Csv(r.Status),
+                    Csv(r.RiskLevelTr),
+                    score,
+                    r.TotalFiles,
+                    r.CompressedSize,
+                    r.UncompressedSize,
+                    Csv(r.CompressionRatioDisplay),
+                    r.AnalysisTimeMs.ToString("F1", System.Globalization.CultureInfo.InvariantCulture),
+                    r.Warnings.Count,
+                    Csv(sha256),
+                    Csv(r.Error)));
             }
 
             // Excel'de Türkçe karakterlerin bozulmaması için UTF-8 BOM ile yazılır
             await File.WriteAllTextAsync(filePath, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
         }
 
-        private static string EscapeCsv(string value)
+        /// <summary>
+        /// Arşiv/dosya adları saldırgan kontrollüdür:
+        ///  - = + - @ ile başlayan hücreler Excel'de formül olarak çalışabilir (CSV injection) → ' ile etkisizleştirilir.
+        ///  - Satır sonu / kontrol / bidi karakterleri CSV yapısını bozmasın diye görünür kaçışa çevrilir.
+        /// </summary>
+        private static string Csv(string? value)
         {
-            if (string.IsNullOrEmpty(value)) return "";
-            if (value.Contains(';') || value.Contains('"') || value.Contains('\n'))
-            {
-                return $"\"{value.Replace("\"", "\"\"")}\"";
-            }
-            return value;
+            string s = TextSanitizer.Sanitize(value);
+            if (s.Length == 0) return "";
+
+            if ("=+-@".IndexOf(s[0]) >= 0)
+                s = "'" + s;
+
+            if (s.Contains(';') || s.Contains('"'))
+                s = $"\"{s.Replace("\"", "\"\"")}\"";
+
+            return s;
         }
     }
 }
