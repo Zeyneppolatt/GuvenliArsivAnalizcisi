@@ -1,6 +1,6 @@
 ; Güvenli Arşiv Analizcisi - Inno Setup Kurulum Betiği
 #define MyAppName "Güvenli Arşiv Analizcisi"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.3"
 #define MyAppPublisher "Güvenli Arşiv Analizcisi Ekibi"
 #define MyAppExeName "GuvenliArsivAnalizcisi.exe"
 #define PublishDir "GuvenliArsivGUI\publish"

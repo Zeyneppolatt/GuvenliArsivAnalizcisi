@@ -241,5 +241,36 @@ namespace GuvenliArsivGUI.Models
 
         [JsonPropertyName("description")]
         public string Description { get; set; } = string.Empty;
+
+        // ---- Yalnızca GUI tarafı (JSON'a yazılmaz) ----
+
+        [JsonIgnore]
+        public string DisplayFileName => TextSanitizer.Sanitize(FileName);
+
+        [JsonIgnore]
+        public string DisplayRule => TextSanitizer.Sanitize(Rule);
+
+        [JsonIgnore]
+        public string DisplayDescription => TextSanitizer.Sanitize(Description);
+
+        [JsonIgnore]
+        public string SeverityNormalized => (Severity ?? string.Empty).Trim().ToUpperInvariant() switch
+        {
+            "CRITICAL" => "CRITICAL",
+            "HIGH" => "HIGH",
+            "MEDIUM" => "MEDIUM",
+            "LOW" => "LOW",
+            _ => "UNKNOWN"
+        };
+
+        [JsonIgnore]
+        public string SeverityTr => SeverityNormalized switch
+        {
+            "CRITICAL" => "KRİTİK",
+            "HIGH" => "YÜKSEK",
+            "MEDIUM" => "ORTA",
+            "LOW" => "DÜŞÜK",
+            _ => "BİLİNMİYOR"
+        };
     }
 }
