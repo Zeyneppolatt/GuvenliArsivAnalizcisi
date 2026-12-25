@@ -31,3 +31,36 @@ rule Supheli_Betik_Komutlari {
     condition:
         2 of them
 }
+
+rule Gizli_Linux_Calistirilabilir_ELF {
+    meta:
+        description = "Gizli Linux ELF calistirilabilir dosya basligi tespit edildi"
+        severity = "High"
+    strings:
+        $elf = { 7F 45 4C 46 }
+    condition:
+        $elf at 0
+}
+
+rule Supheli_IP_URL_Baglantisi {
+    meta:
+        description = "IP adresi iceren supheli HTTP/HTTPS baglantisi tespit edildi"
+        severity = "Medium"
+    strings:
+        $ip_url = /https?:\/\/[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}/
+    condition:
+        $ip_url
+}
+
+rule Supheli_Office_Makrosu {
+    meta:
+        description = "Supheli Office makro ifadeleri tespit edildi"
+        severity = "High"
+    strings:
+        $autoopen = "AutoOpen" nocase
+        $document_open = "Document_Open" nocase
+        $workbook_open = "Workbook_Open" nocase
+        $shell = "Shell(" nocase
+    condition:
+        2 of them
+}
