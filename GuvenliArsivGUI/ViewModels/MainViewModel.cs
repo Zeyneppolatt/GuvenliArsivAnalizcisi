@@ -126,6 +126,8 @@ namespace GuvenliArsivGUI.ViewModels
                     OnPropertyChanged(nameof(SelectedWarnings));
                     OnPropertyChanged(nameof(SelectedCoverageNotes));
                     OnPropertyChanged(nameof(HasCoverageNotes));
+                    OnPropertyChanged(nameof(SelectedYaraMatches));
+                    OnPropertyChanged(nameof(HasYaraMatches));
                     OnPropertyChanged(nameof(TechnicalFindingsText));
                 }
             }
@@ -164,6 +166,10 @@ namespace GuvenliArsivGUI.ViewModels
         public IEnumerable<string> SelectedCoverageNotes => BuildCoverageNotes(SelectedReport);
 
         public bool HasCoverageNotes => BuildCoverageNotes(SelectedReport).Count > 0;
+        public IEnumerable<YaraMatchInfo> SelectedYaraMatches =>
+        SelectedReport?.ThreatIntel?.YaraScan?.Matches ?? Enumerable.Empty<YaraMatchInfo>();
+
+        public bool HasYaraMatches => SelectedYaraMatches.Any();
 
         /// <summary>
         /// "Temiz" görünümü yanıltıcı olabilecek durumlar: taranmayan, atlanan, okunamayan veya

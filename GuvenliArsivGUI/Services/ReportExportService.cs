@@ -28,12 +28,16 @@ namespace GuvenliArsivGUI.Services
         public async Task ExportToCsvAsync(string filePath, IEnumerable<ArchiveReport> reports)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("Dosya Adı;Tam Yol;Durum;Risk Seviyesi;Risk Skoru;Toplam Dosya;Sıkıştırılmış (Bayt);Açılmış (Bayt);Sıkıştırma Oranı;Süre (ms);Uyarı Sayısı;Arşiv SHA-256;Hata");
+            sb.AppendLine("Dosya Adı;Tam Yol;Durum;Risk Seviyesi;Risk Skoru;Toplam Dosya;Sıkıştırılmış (Bayt);Açılmış (Bayt);Sıkıştırma Oranı;Süre (ms);Uyarı Sayısı;YARA Eşleşme;YARA Kuralları;Arşiv SHA-256;Hata");
 
             foreach (var r in reports)
             {
                 string score = r.IsAnalyzed ? r.RiskScore.ToString() : "";
                 string sha256 = r.ThreatIntel?.ArchiveSha256 ?? "";
+                int yaraCount = r.ThreatIntel?.YaraMatchCount ?? 0;
+                string yaraRules = r.ThreatIntel?.YaraScan?.Matches is { Count: > 0 } matches
+                    ? string.Join(", ", matches.Select(m => m.Rule).Distinct())
+                    : "";
 
                 sb.AppendLine(string.Join(";",
                     Csv(r.FileName),
@@ -47,6 +51,8 @@ namespace GuvenliArsivGUI.Services
                     Csv(r.CompressionRatioDisplay),
                     r.AnalysisTimeMs.ToString("F1", System.Globalization.CultureInfo.InvariantCulture),
                     r.Warnings.Count,
+                    yaraCount,
+                    Csv(yaraRules),
                     Csv(sha256),
                     Csv(r.Error)));
             }

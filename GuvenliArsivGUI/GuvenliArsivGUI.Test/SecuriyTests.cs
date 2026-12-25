@@ -84,5 +84,81 @@ namespace GuvenliArsivGUI.Tests
                 if (File.Exists(tempFile)) File.Delete(tempFile);
             }
         }
+
+        [Theory]
+        [InlineData("Critical", "CRITICAL", "KRİTİK")]
+        [InlineData("High", "HIGH", "YÜKSEK")]
+        [InlineData("Medium", "MEDIUM", "ORTA")]
+        [InlineData("Low", "LOW", "DÜŞÜK")]
+        [InlineData("Other", "UNKNOWN", "BİLİNMİYOR")]
+        public void YaraMatchInfo_Normalizes_And_Translates_Severity(
+            string rawSeverity, string expectedNormalized, string expectedTr)
+        {
+            var match = new YaraMatchInfo
+            {
+                Rule = "Gizli_Linux_Calistirilabilir_ELF",
+                FileName = "gizli_linux.txt",
+                Severity = rawSeverity,
+                Description = "ELF header tespit edildi"
+            };
+
+            Assert.Equal(expectedNormalized, match.SeverityNormalized);
+            Assert.Equal(expectedTr, match.SeverityTr);
+        }
+
+        [Fact]
+        public async Task ReportExportService_Exports_Yara_Count_And_Rules()
+        {
+            var exporter = new ReportExportService();
+            string tempCsv = Path.Combine(Path.GetTempPath(), $"yara_test_{System.Guid.NewGuid()}.csv");
+
+            try
+            {
+                var reports = new List<ArchiveReport>
+                {
+                    new()
+                    {
+                        FileName = "supheli.zip",
+                        Status = "OK",
+                        RiskLevel = "HIGH",
+                        RiskScore = 85,
+                        ThreatIntel = new ThreatIntelInfo
+                        {
+                            YaraMatchCount = 2,
+                            YaraScan = new YaraScanResult
+                            {
+                                Status = "OK",
+                                Matches = new List<YaraMatchInfo>
+                                {
+                                    new()
+                                    {
+                                        Rule = "Supheli_Office_Makrosu",
+                                        FileName = "makro.txt",
+                                        Severity = "High"
+                                    },
+                                    new()
+                                    {
+                                        Rule = "Supheli_IP_URL_Baglantisi",
+                                        FileName = "baglanti.txt",
+                                        Severity = "Medium"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                };
+
+                await exporter.ExportToCsvAsync(tempCsv, reports);
+                string content = await File.ReadAllTextAsync(tempCsv);
+
+                Assert.Contains("YARA Eşleşme;YARA Kuralları", content);
+                Assert.Contains(";2;", content);
+                Assert.Contains("Supheli_Office_Makrosu, Supheli_IP_URL_Baglantisi", content);
+            }
+            finally
+            {
+                if (File.Exists(tempCsv)) File.Delete(tempCsv);
+            }
+        }
     }
 }

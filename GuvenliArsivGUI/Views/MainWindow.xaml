@@ -317,6 +317,48 @@
                                 </ItemsControl>
                             </StackPanel>
 
+                            <!-- YENİ: YARA İmza Eşleşmeleri (Severity renkli kartlar) -->
+                            <StackPanel Visibility="{Binding HasYaraMatches, Converter={StaticResource BoolToVis}}" Margin="0,0,0,14">
+                                <TextBlock Text="YARA İmza Eşleşmeleri" FontWeight="SemiBold" Foreground="#38BDF8" Margin="0,0,0,6"/>
+                                <ItemsControl ItemsSource="{Binding SelectedYaraMatches}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="#0F172A" BorderBrush="#334155" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,6">
+                                                <StackPanel>
+                                                    <DockPanel Margin="0,0,0,4">
+                                                        <Border DockPanel.Dock="Left" CornerRadius="4" Padding="6,2" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Background" Value="#475569"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding SeverityNormalized}" Value="CRITICAL">
+                                                                            <Setter Property="Background" Value="#991B1B"/>
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding SeverityNormalized}" Value="HIGH">
+                                                                            <Setter Property="Background" Value="#DC2626"/>
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding SeverityNormalized}" Value="MEDIUM">
+                                                                            <Setter Property="Background" Value="#D97706"/>
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding SeverityNormalized}" Value="LOW">
+                                                                            <Setter Property="Background" Value="#16A34A"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                            <TextBlock Text="{Binding SeverityTr}" Foreground="White" FontWeight="Bold" FontSize="10"/>
+                                                        </Border>
+                                                        <TextBlock Text="{Binding DisplayRule}" Foreground="#F8FAFC" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                                    </DockPanel>
+                                                    <TextBlock Text="{Binding DisplayFileName, StringFormat=Dosya: {0}}" Foreground="#94A3B8" FontSize="11" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding DisplayDescription}" Foreground="#CBD5E1" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
                             <TextBlock Text="Tespit Edilen Uyarılar" FontWeight="SemiBold" Foreground="#F87171" Margin="0,0,0,6"/>
                             <ItemsControl ItemsSource="{Binding SelectedWarnings}" Margin="0,0,0,14">
                                 <ItemsControl.ItemTemplate>
