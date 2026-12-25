@@ -25,6 +25,12 @@ def print_summary(report):
         print(f"  Güvenli Mod: {mod_text}")
         print(f"  Arşiv SHA-256: {threat.get('archive_sha256')}")
         print(f"  YARA Eşleşmesi: {threat.get('yara_match_count', 0)}")
+        for match in threat.get("yara_scan", {}).get("matches", []):
+            print(
+                f"    -> [{match.get('severity', 'MEDIUM')}] "
+                f"{match.get('rule', '')} ({match.get('file_name', '')}): "
+                f"{match.get('description', '')}"
+            )
         vt_status = threat.get("archive_vt", {}).get("status", "SKIPPED")
         print(f"  VirusTotal Durumu: {vt_status} (Zararlı: {threat.get('vt_malicious_count', 0)})")
 
